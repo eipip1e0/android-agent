@@ -5,8 +5,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /**
@@ -16,33 +14,29 @@ import kotlinx.serialization.json.Json
  */
 class AgentLoop(
     private val claudeClient: ClaudeClient,
-    private val mcpClient: LocalMcpClient,
+    private val mcpClient: LocalMcpClient?,
     private val systemPrompt: String = DEFAULT_SYSTEM_PROMPT
 ) {
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-    private val conversationHistory = mutableListOf<Message>()
+    private val conversationHistory = mutableListOf<MessageData>()
 
     /**
      * 执行用户消息
-     *
-     * @param userMessage 用户输入的消息
-     * @return 返回 Agent 执行步骤的 Flow
      */
     fun execute(userMessage: String): Flow<AgentStep> = flow {
         // 添加用户消息到历史
-        conversationHistory.add(Message.User(userMessage))
+        conversationHistory.add(MessageData("user", userMessage))
 
-        // 最大迭代次数，防止无限循环
+        // 最大迭代次数
         var iterations = 0
         val maxIterations = 20
 
         while (iterations < maxIterations) {
             iterations++
 
-            // 1. 调用 Claude API
+            // 1. 调用 API
             emit(AgentStep.Response("思考中...", isThinking = true))
 
-            val tools = mcpClient.getToolsForClaude()
+            val tools = mcpClient?.getToolsForClaude() ?: emptyList()
             val response = claudeClient.chat(
                 messages = conversationHistory.toList(),
                 tools = tools.ifEmpty { null },
@@ -63,7 +57,7 @@ class AgentLoop(
             }
 
             // 3. 添加 Assistant 消息到历史
-            conversationHistory.add(createAssistantMessage(claudeResponse))
+            conversationHistory.add(MessageData("assistant", textContent))
 
             // 4. 检查是否需要执行工具
             if (!claudeResponse.needsToolUse()) {
@@ -73,43 +67,40 @@ class AgentLoop(
 
             // 5. 执行工具调用
             val toolCalls = claudeResponse.getToolCalls()
-            val toolResults = mutableListOf<Message.ToolResult.ToolResultContent>()
+            val toolResultsText = StringBuilder()
 
-            for (toolCall in toolCalls) {
-                emit(AgentStep.ToolExecution(toolCall.name, "执行中..."))
+            val client = mcpClient
+            if (client == null) {
+                for (toolCall in toolCalls) {
+                    emit(AgentStep.ToolResult(toolCall.name, "Error: MCP 工具不可用"))
+                    toolResultsText.append("Error: MCP 工具不可用\n")
+                }
+            } else {
+                for (toolCall in toolCalls) {
+                    emit(AgentStep.ToolExecution(toolCall.name, "执行中..."))
 
-                val result = mcpClient.executeTool(toolCall.name, toolCall.input)
+                    val result = client.executeTool(toolCall.name, toolCall.input)
 
-                if (result.isSuccess) {
-                    val resultText = result.getOrThrow()
-                    emit(AgentStep.ToolResult(toolCall.name, resultText))
-                    toolResults.add(
-                        Message.ToolResult.ToolResultContent(
-                            toolUseId = toolCall.id,
-                            content = resultText
-                        )
-                    )
-                } else {
-                    val errorMessage = result.exceptionOrNull()?.message ?: "Tool execution failed"
-                    emit(AgentStep.ToolResult(toolCall.name, "Error: $errorMessage"))
-                    toolResults.add(
-                        Message.ToolResult.ToolResultContent(
-                            toolUseId = toolCall.id,
-                            content = "Error: $errorMessage"
-                        )
-                    )
+                    if (result.isSuccess) {
+                        val resultText = result.getOrThrow()
+                        emit(AgentStep.ToolResult(toolCall.name, resultText))
+                        toolResultsText.append("$resultText\n")
+                    } else {
+                        val errorMessage = result.exceptionOrNull()?.message ?: "Tool execution failed"
+                        emit(AgentStep.ToolResult(toolCall.name, "Error: $errorMessage"))
+                        toolResultsText.append("Error: $errorMessage\n")
+                    }
                 }
             }
 
             // 6. 添加工具结果到历史
-            if (toolResults.isNotEmpty()) {
-                conversationHistory.add(Message.ToolResult(content = toolResults))
+            if (toolResultsText.isNotEmpty()) {
+                conversationHistory.add(MessageData("user", "工具执行结果:\n$toolResultsText"))
             }
         }
 
-        // 达到最大迭代次数
         if (iterations >= maxIterations) {
-            emit(AgentStep.Error("达到最大迭代次数，请简化请求或稍后重试"))
+            emit(AgentStep.Error("达到最大迭代次数"))
         }
     }.flowOn(Dispatchers.IO)
 
@@ -118,27 +109,6 @@ class AgentLoop(
      */
     fun clearHistory() {
         conversationHistory.clear()
-    }
-
-    /**
-     * 获取对话历史
-     */
-    fun getHistory(): List<Message> = conversationHistory.toList()
-
-    /**
-     * 创建 Assistant 消息
-     */
-    private fun createAssistantMessage(response: ClaudeResponse): Message.Assistant {
-        val contents = response.content.map { content ->
-            AssistantContent(
-                type = content.type,
-                text = content.text,
-                id = content.id,
-                name = content.name,
-                input = content.input
-            )
-        }
-        return Message.Assistant(content = contents)
     }
 
     companion object {

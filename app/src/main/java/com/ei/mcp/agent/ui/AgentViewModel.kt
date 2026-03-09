@@ -1,5 +1,6 @@
 package com.ei.mcp.agent.ui
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ei.mcp.agent.AgentLoop
@@ -15,6 +16,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+private const val TAG = "AgentViewModel"
 
 /**
  * Agent ViewModel
@@ -38,32 +41,49 @@ class AgentViewModel(
     val error: StateFlow<String?> = _error.asStateFlow()
 
     private lateinit var claudeClient: ClaudeClient
-    private lateinit var mcpClient: LocalMcpClient
-    private lateinit var agentLoop: AgentLoop
+    private var mcpClient: LocalMcpClient? = null
+    private var agentLoop: AgentLoop? = null
 
     /**
      * 初始化 Agent
      */
     fun initialize(context: android.content.Context) {
+        Log.d(TAG, "initialize: starting")
         viewModelScope.launch {
             try {
+                Log.d(TAG, "initialize: creating ClaudeClient")
                 claudeClient = ClaudeClient(apiKey)
-                mcpClient = LocalMcpClient(context)
 
-                // 连接 MCP Server
-                mcpClient.connect().getOrThrow()
+                // 尝试连接 MCP Server
+                Log.d(TAG, "initialize: connecting to MCP server")
+                try {
+                    mcpClient = LocalMcpClient(context)
+                    mcpClient?.connect()?.getOrThrow()
+                    Log.d(TAG, "initialize: MCP connected successfully")
+                } catch (e: Exception) {
+                    Log.w(TAG, "initialize: MCP connection failed: ${e.message}")
+                    mcpClient = null
+                }
+
+                // 始终允许聊天，即使 MCP 不可用
                 _isConnected.value = true
 
                 agentLoop = AgentLoop(claudeClient, mcpClient)
 
                 // 添加欢迎消息
-                _messages.update { msgs ->
-                    msgs + ChatMessage(
-                        role = ChatRole.SYSTEM,
-                        content = "你好！我是 Android 助手。你可以问我关于设备上安装的应用的问题。"
-                    )
+                val welcomeMsg = if (mcpClient?.isConnected() == true) {
+                    "你好！我是 Android 助手。你可以问我关于设备上安装的应用的问题。"
+                } else {
+                    "你好！我是 Android 助手。我可以和你聊天。（MCP 工具暂时不可用）"
                 }
+
+                _messages.update { msgs ->
+                    msgs + ChatMessage(role = ChatRole.SYSTEM, content = welcomeMsg)
+                }
+
+                Log.d(TAG, "initialize: completed")
             } catch (e: Exception) {
+                Log.e(TAG, "initialize: failed", e)
                 _error.value = "初始化失败: ${e.message}"
                 _isConnected.value = false
             }
@@ -76,6 +96,11 @@ class AgentViewModel(
     fun sendMessage(text: String) {
         if (text.isBlank()) return
         if (_state.value == AgentState.THINKING || _state.value == AgentState.EXECUTING) return
+
+        val loop = agentLoop ?: run {
+            _error.value = "Agent 未初始化"
+            return
+        }
 
         // 添加用户消息
         _messages.update { msgs ->
@@ -91,7 +116,7 @@ class AgentViewModel(
             var currentToolCalls = mutableListOf<ToolCallInfo>()
             var accumulatedText = StringBuilder()
 
-            agentLoop.execute(text).collect { step ->
+            loop.execute(text).collect { step ->
                 when (step) {
                     is AgentStep.Response -> {
                         if (step.isThinking) {
@@ -214,9 +239,7 @@ class AgentViewModel(
      * 清空对话
      */
     fun clearConversation() {
-        if (::agentLoop.isInitialized) {
-            agentLoop.clearHistory()
-        }
+        agentLoop?.clearHistory()
         _messages.value = emptyList()
         _state.value = AgentState.IDLE
         _error.value = null
@@ -235,8 +258,13 @@ class AgentViewModel(
         if (::claudeClient.isInitialized) {
             claudeClient.close()
         }
-        if (::mcpClient.isInitialized) {
-            // MCP client cleanup would go here
+        // MCP client 使用 runBlocking 清理（最后手段）
+        try {
+            mcpClient?.let {
+                kotlinx.coroutines.runBlocking { it.disconnect() }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to disconnect MCP client", e)
         }
     }
 }

@@ -7,9 +7,11 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ei.mcp.server.ui.theme.McpServerTheme
 
 /**
@@ -22,7 +24,7 @@ class AgentActivity : ComponentActivity() {
     private val apiKey: String by lazy {
         // 从 BuildConfig 或 intent extra 获取 API Key
         // 开发时可以使用 intent extra: intent.getStringExtra("api_key") ?: ""
-        intent.getStringExtra("api_key") ?: "sk-sp-b92f9523a4bf4ef8bac33751c39bc97e"
+        "sk-sp-xx"
     }
 
     private val viewModel: AgentViewModel by viewModels {
@@ -41,11 +43,15 @@ class AgentActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
+                    val messages by viewModel.messages.collectAsStateWithLifecycle()
+                    val state by viewModel.state.collectAsStateWithLifecycle()
+                    val isConnected by viewModel.isConnected.collectAsStateWithLifecycle()
+                    val error by viewModel.error.collectAsStateWithLifecycle()
                     ChatScreen(
-                        messages = viewModel.messages.value,
-                        state = viewModel.state.value,
-                        isConnected = viewModel.isConnected.value,
-                        error = viewModel.error.value,
+                        messages = messages,
+                        state = state,
+                        isConnected = isConnected,
+                        error = error,
                         onSendMessage = { viewModel.sendMessage(it) },
                         onClearConversation = { viewModel.clearConversation() },
                         onRetry = { viewModel.retry() }

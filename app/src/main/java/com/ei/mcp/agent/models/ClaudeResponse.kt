@@ -36,34 +36,6 @@ data class Usage(
 )
 
 /**
- * Claude API 请求模型
- */
-@Serializable
-data class ClaudeRequest(
-    val model: String,
-    val messages: List<Message>,
-    @SerialName("max_tokens")
-    val maxTokens: Int = 4096,
-    val tools: List<Tool>? = null,
-    val system: String? = null
-)
-
-/**
- * Claude API 错误响应
- */
-@Serializable
-data class ClaudeError(
-    val type: String,
-    val error: ClaudeErrorDetail
-)
-
-@Serializable
-data class ClaudeErrorDetail(
-    val type: String,
-    val message: String
-)
-
-/**
  * 判断响应是否需要工具调用
  */
 fun ClaudeResponse.needsToolUse(): Boolean = stopReason == "tool_use"

@@ -274,7 +274,6 @@ fun InputBar(
                 onValueChange = { text = it },
                 modifier = Modifier.weight(1f),
                 placeholder = { Text("输入消息...") },
-                enabled = enabled,
                 maxLines = 4
             )
 
