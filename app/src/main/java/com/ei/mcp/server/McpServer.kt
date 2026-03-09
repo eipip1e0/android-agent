@@ -22,7 +22,6 @@ import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.server.ServerOptions
 import io.modelcontextprotocol.kotlin.sdk.server.ServerSession
 import io.modelcontextprotocol.kotlin.sdk.server.SseServerTransport
-import io.modelcontextprotocol.kotlin.sdk.server.mcp
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
@@ -146,19 +145,6 @@ fun runSseMcpServer(context: Context, port: Int): EmbeddedServer<*, *> {
             }
         }
     }.start(wait = false)
-}
-
-/**
- * 使用 Ktor 插件运行 SSE MCP 服务器
- */
-fun runSseMcpServerWithPlugin(context: Context, port: Int): EmbeddedServer<*, *> {
-    val server = embeddedServer(CIO, host = "0.0.0.0", port = port) {
-        installCors()
-        mcp {
-            return@mcp configureServer(context)
-        }
-    }.start(wait = false)
-    return server
 }
 
 private fun Application.installCors() {

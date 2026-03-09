@@ -1,30 +1,33 @@
 package com.ei.mcp.server
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.ei.mcp.MCP_SERVER_PORT
+import com.ei.mcp.agent.ui.AgentActivity
 import com.ei.mcp.server.ui.theme.McpServerTheme
-import io.ktor.server.engine.EmbeddedServer
 
 class MainActivity : ComponentActivity() {
-    private var mcpServer: EmbeddedServer<*, *>? = null
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        // 启动 MCP 服务器
-        val port = 8080
-        mcpServer = runSseMcpServerWithPlugin(this, port)
 
         enableEdgeToEdge()
         setContent {
@@ -35,7 +38,12 @@ class MainActivity : ComponentActivity() {
                 ) {
                     Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                         ServerStatus(
-                            port = port,
+                            port = MCP_SERVER_PORT,
+                            onOpenAgent = {
+                                val intent = Intent(this, AgentActivity::class.java)
+                                intent.putExtra("api_key", "")
+                                startActivity(intent)
+                            },
                             modifier = Modifier.padding(innerPadding)
                         )
                     }
@@ -43,19 +51,28 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        mcpServer?.stop(1000, 2000)
-    }
 }
 
 @Composable
-fun ServerStatus(port: Int, modifier: Modifier = Modifier) {
-    Text(
-        text = "MCP Server running on port $port\n\nURL: http://localhost:$port/sse",
-        modifier = modifier
-    )
+fun ServerStatus(
+    port: Int,
+    onOpenAgent: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.fillMaxSize().padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = "MCP Server running on port $port\n\nURL: http://localhost:$port/sse",
+            style = MaterialTheme.typography.bodyLarge
+        )
+        Spacer(modifier = Modifier.height(24.dp))
+        Button(onClick = onOpenAgent) {
+            Text("Open Agent")
+        }
+    }
 }
 
 @Preview(showBackground = true)
