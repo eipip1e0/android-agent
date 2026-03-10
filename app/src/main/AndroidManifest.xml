@@ -37,6 +37,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name="com.ei.mcp.server.WebViewActivity"
+            android:exported="true"
+            android:label="井字棋"
+            android:theme="@style/Theme.McpServer" />
     </application>
 
 </manifest>

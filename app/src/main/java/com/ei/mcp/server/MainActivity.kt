@@ -44,6 +44,10 @@ class MainActivity : ComponentActivity() {
                                 intent.putExtra("api_key", "")
                                 startActivity(intent)
                             },
+                            onOpenTicTacToe = {
+                                val intent = Intent(this, WebViewActivity::class.java)
+                                startActivity(intent)
+                            },
                             modifier = Modifier.padding(innerPadding)
                         )
                     }
@@ -57,6 +61,7 @@ class MainActivity : ComponentActivity() {
 fun ServerStatus(
     port: Int,
     onOpenAgent: () -> Unit = {},
+    onOpenTicTacToe: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -71,6 +76,10 @@ fun ServerStatus(
         Spacer(modifier = Modifier.height(24.dp))
         Button(onClick = onOpenAgent) {
             Text("Open Agent")
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(onClick = onOpenTicTacToe) {
+            Text("井字棋")
         }
     }
 }
