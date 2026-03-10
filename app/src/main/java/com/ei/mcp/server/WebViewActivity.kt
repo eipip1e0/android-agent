@@ -13,8 +13,16 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.ei.mcp.server.ui.theme.McpServerTheme
 
 class WebViewActivity : ComponentActivity() {
+
+    companion object {
+        const val EXTRA_URL = "extra_url"
+        private const val DEFAULT_URL = "file:///android_asset/tictactoe.html"
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        val url = intent.getStringExtra(EXTRA_URL) ?: DEFAULT_URL
 
         setContent {
             McpServerTheme {
@@ -30,7 +38,7 @@ class WebViewActivity : ComponentActivity() {
                                 settings.domStorageEnabled = true
                                 settings.allowFileAccess = true
                                 webViewClient = WebViewClient()
-                                loadUrl("file:///android_asset/tictactoe.html")
+                                loadUrl(url)
                             }
                         }
                     )

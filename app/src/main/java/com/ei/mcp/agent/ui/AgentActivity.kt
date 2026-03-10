@@ -24,7 +24,7 @@ class AgentActivity : ComponentActivity() {
     private val apiKey: String by lazy {
         // 从 BuildConfig 或 intent extra 获取 API Key
         // 开发时可以使用 intent extra: intent.getStringExtra("api_key") ?: ""
-        "sk-sp-xx"
+        "sk-sp"
     }
 
     private val viewModel: AgentViewModel by viewModels {

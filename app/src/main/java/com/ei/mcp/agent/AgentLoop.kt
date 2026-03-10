@@ -116,6 +116,13 @@ class AgentLoop(
 
 你可以使用以下工具来帮助用户:
 - get_installed_apps: 获取设备上安装的应用列表
+- write_file: 将内容写入到设备的文件中（用于创建 HTML 文件等）
+- open_webview: 打开 WebView 加载 HTML 页面或 URL
+
+## 重要提示：
+- 当用户想要创建网页游戏时，使用 write_file 工具生成 HTML 文件，然后使用 open_webview 工具打开
+- write_file 的 filename 参数使用相对路径如 "game.html"，文件会保存到应用的内部存储
+- open_webview 的 url 参数可以使用 file:///android_asset/xxx.html 或 http/https URL，也可以使用 write_file 创建的文件的绝对路径
 
 请根据用户的需求，选择合适的工具来完成任务。
 在返回结果时，请用清晰、友好的方式展示信息。"""
